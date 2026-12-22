@@ -24,9 +24,24 @@
   theme.onclick = () => night(!root.classList.contains('dark'));
   night(store.get('dem') === '1');
 
-  // Cánh hoa rơi
+  // Cánh hoa rơi, sao đêm và cành hoa nở dần trên bìa
   if (!calm) {
     const sky = document.querySelector('.petalfall');
+    const stars = document.createElement('div');
+    stars.className = 'stars';
+    for (let i = 0; i < 36; i++) {
+      const s = document.createElement('i'), d = 1 + Math.random() * 2;
+      s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 48}%;width:${d}px;height:${d}px;animation-duration:${2.5 + Math.random() * 4}s;animation-delay:-${Math.random() * 6}s`;
+      stars.append(s);
+    }
+    sky.before(stars);
+    $$('.card .fl > g').forEach((f, i) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'pop');
+      g.style.animationDelay = `${.5 + i * .11}s`;
+      g.append(...f.childNodes);
+      f.append(g);
+    });
     for (let i = 0; i < 18; i++) {
       const p = document.createElement('i'), t = 13 + Math.random() * 13;
       p.style.cssText = `left:${Math.random() * 106}%;animation-duration:${t}s;animation-delay:-${Math.random() * t}s`;
@@ -46,6 +61,32 @@
   const prev = document.querySelector('.prev'), next = document.querySelector('.next');
   const seen = new Set((store.get('da-doc') || '').split(',').filter(Boolean));
   let cur = -1;
+
+  // Các mục nằm dưới màn hình hiện dần khi cuộn tới
+  const io = calm ? null : new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.remove('wait'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -8% 0px' });
+  const reveal = v => {
+    if (!io) return;
+    io.disconnect();
+    $$('.wait').forEach(x => x.classList.remove('wait'));
+    $$('.part, .index li, .acc.refs', v).filter(x => x.getBoundingClientRect().top > innerHeight).forEach(x => { x.classList.add('wait'); io.observe(x); });
+  };
+
+  // Mưa cánh hoa khi xem đủ sáu bài
+  const shower = () => {
+    if (calm) return;
+    const box = document.createElement('div');
+    box.className = 'shower';
+    box.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 40; i++) {
+      const p = document.createElement('i');
+      p.style.cssText = `left:${Math.random() * 100}%;animation-duration:${3 + Math.random() * 2.5}s;animation-delay:${Math.random() * 1.2}s`;
+      box.append(p);
+    }
+    body.append(box);
+    setTimeout(() => box.remove(), 7000);
+  };
   const bloom = () => {
     const buds = $$('.side [data-bai]');
     buds.forEach(a => a.classList.toggle('seen', seen.has(a.hash.slice(1))));
@@ -76,8 +117,14 @@
     if (!next.hidden) next.href = '#' + views[i + 1].dataset.id;
     document.querySelector('.pos').textContent = `${i + 1} / ${views.length}`;
     document.title = v.dataset.title + ' – Đào Phương Thuý';
-    if (/^bai-[1-6]$/.test(id)) { seen.add(id); store.set('da-doc', [...seen].join()); }
+    if (/^bai-[1-6]$/.test(id)) {
+      const before = seen.size;
+      seen.add(id);
+      store.set('da-doc', [...seen].join());
+      if (before === 5 && seen.size === 6) shower();
+    }
     bloom();
+    reveal(v);
     if (focus) v.querySelector('h1').focus({ preventScroll: true });
   }
   addEventListener('hashchange', () => route(true));
@@ -170,6 +217,7 @@
 
   // Lưu PDF: tải đủ phông chữ và ảnh, mở mọi phần ẩn rồi gọi hộp thoại in của trình duyệt
   async function prepare() {
+    $$('.wait').forEach(x => x.classList.remove('wait'));
     $$('details').forEach(d => d.open = true);
     filters[0].click();
     await Promise.all([...document.fonts].map(f => f.load().catch(() => {})));
