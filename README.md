@@ -15,7 +15,7 @@ Portfolio cá nhân cho học phần **Nhập môn Công nghệ số và Ứng d
 
 Trang web có bốn phần: **Lời mở đầu** (giới thiệu bản thân, mục tiêu học tập và mục tiêu của portfolio), **Bài thực hành**, **Tổng quan** và **Lời kết**. Mỗi bài gồm giới thiệu, mục tiêu, quá trình thực hiện, sản phẩm cuối cùng và kết luận.
 
-| Bài | Tên bài | Công cụ | Báo cáo gốc |
+| Bài | Tên bài | Công cụ | Bản PDF |
 |---|---|---|---|
 | 1 | Thao tác cơ bản với tệp tin và thư mục | Finder, Spotlight, TextEdit | [PDF](assets/docs/bai-1-tep-tin-thu-muc.pdf) |
 | 2 | Tìm kiếm và đánh giá thông tin học thuật | Google Scholar, VNU-LIC, Thư viện số tài liệu nội sinh | [PDF](assets/docs/bai-2-tim-kiem-thong-tin.pdf) |
