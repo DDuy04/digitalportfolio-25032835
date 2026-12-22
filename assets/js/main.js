@@ -34,6 +34,10 @@
     }
   }
 
+  // Lời chào theo thời điểm trong ngày
+  const hour = new Date().getHours();
+  document.querySelector('.hi').textContent = `Chào buổi ${hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối'}, mời bạn ghé xem portfolio của tôi.`;
+
   // Lật trang theo địa chỉ (#bia, #gioi-thieu, #du-an, #bai-1 … #tong-ket)
   // Chuyển id sang data-id để trình duyệt không tự cuộn đến anchor
   const cover = document.getElementById('bia'), views = $$('.view');
@@ -45,7 +49,7 @@
   const bloom = () => {
     const buds = $$('.side [data-bai]');
     buds.forEach(a => a.classList.toggle('seen', seen.has(a.hash.slice(1))));
-    document.querySelector('.bloom').textContent = buds.every(a => a.classList.contains('seen')) ? 'Cành đã nở đủ sáu bông.' : '';
+    document.querySelector('.bloom').textContent = seen.size < buds.length ? `Đã xem ${seen.size} / ${buds.length} bài` : 'Hoa đã nở đủ sáu bông. Cảm ơn bạn đã xem hết!';
   };
   function route(focus) {
     const id = location.hash.slice(1);
@@ -72,7 +76,7 @@
     if (!next.hidden) next.href = '#' + views[i + 1].dataset.id;
     document.querySelector('.pos').textContent = `${i + 1} / ${views.length}`;
     document.title = v.dataset.title + ' – Đào Phương Thuý';
-    if (id.startsWith('bai-')) { seen.add(id); store.set('da-doc', [...seen].join()); }
+    if (/^bai-[1-6]$/.test(id)) { seen.add(id); store.set('da-doc', [...seen].join()); }
     bloom();
     if (focus) v.querySelector('h1').focus({ preventScroll: true });
   }
@@ -137,17 +141,32 @@
     $$('.sources tbody tr').forEach(r => r.hidden = b.dataset.f !== 'all' && r.dataset.type !== b.dataset.f);
   });
 
-  // Phóng to ảnh
-  const box = document.getElementById('lightbox');
+  // Xem ảnh lớn, chuyển qua lại giữa các ảnh trong cùng một bài
+  const box = document.getElementById('lightbox'), big = box.querySelector('img');
+  let set = [], at = 0;
+  const show = i => {
+    at = (i + set.length) % set.length;
+    const a = set[at], alt = a.querySelector('img').alt;
+    big.src = a.href; big.alt = alt;
+    box.querySelector('p').textContent = alt;
+    box.querySelector('.cnt').textContent = `${at + 1} / ${set.length}`;
+  };
   $$('.zoom').forEach(a => a.onclick = e => {
     if (e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    const src = a.querySelector('img'), big = box.querySelector('img');
-    big.src = a.href; big.alt = src.alt;
-    box.querySelector('p').textContent = src.alt;
+    set = $$('.zoom', a.closest('.view'));
+    show(set.indexOf(a));
     box.showModal();
   });
-  box.onclick = e => { if (e.target === box || e.target.closest('button')) box.close(); };
+  box.onclick = e => {
+    const b = e.target.closest('button');
+    if (e.target === box || (b && b.dataset.d === '0')) box.close();
+    else if (b) show(at + +b.dataset.d);
+  };
+  box.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') show(at + 1);
+    if (e.key === 'ArrowLeft') show(at - 1);
+  });
 
   // Lưu PDF: tải đủ phông chữ và ảnh, mở mọi phần ẩn rồi gọi hộp thoại in của trình duyệt
   async function prepare() {
