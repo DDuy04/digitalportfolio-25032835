@@ -1,0 +1,167 @@
+(() => {
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // Mục lục trên điện thoại
+  const side = document.querySelector('.side'), toggle = document.getElementById('menu');
+  const menu = open => { side.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); };
+  toggle.onclick = () => menu(!side.classList.contains('open'));
+
+  const root = document.documentElement, body = document.body;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } }
+  };
+
+  // Ban ngày / ban đêm
+  const theme = document.getElementById('theme');
+  const night = on => {
+    root.classList.toggle('dark', on);
+    theme.title = on ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+    theme.setAttribute('aria-label', theme.title);
+    store.set('dem', on ? '1' : '');
+  };
+  theme.onclick = () => night(!root.classList.contains('dark'));
+  night(store.get('dem') === '1');
+
+  // Cánh hoa rơi
+  if (!calm) {
+    const sky = document.querySelector('.petalfall');
+    for (let i = 0; i < 18; i++) {
+      const p = document.createElement('i'), t = 13 + Math.random() * 13;
+      p.style.cssText = `left:${Math.random() * 106}%;animation-duration:${t}s;animation-delay:-${Math.random() * t}s`;
+      sky.append(p);
+    }
+  }
+
+  // Lật trang theo địa chỉ (#bia, #gioi-thieu, #du-an, #bai-1 … #tong-ket)
+  // Chuyển id sang data-id để trình duyệt không tự cuộn đến anchor
+  const cover = document.getElementById('bia'), views = $$('.view');
+  cover.removeAttribute('id');
+  views.forEach(v => { v.dataset.id = v.id; v.removeAttribute('id'); });
+  const prev = document.querySelector('.prev'), next = document.querySelector('.next');
+  const seen = new Set((store.get('da-doc') || '').split(',').filter(Boolean));
+  let cur = -1;
+  const bloom = () => {
+    const buds = $$('.side [data-bai]');
+    buds.forEach(a => a.classList.toggle('seen', seen.has(a.hash.slice(1))));
+    document.querySelector('.bloom').textContent = buds.every(a => a.classList.contains('seen')) ? 'Cành đã nở đủ sáu bông.' : '';
+  };
+  function route(focus) {
+    const id = location.hash.slice(1);
+    if (id === 'noi-dung') return;
+    const i = views.findIndex(x => x.dataset.id === id), v = views[i];
+    body.classList.toggle('at-cover', !v);
+    body.classList.toggle('in-book', !!v);
+    body.classList.remove('opening-book');
+    menu(false);
+    scrollTo(0, 0);
+    if (!v) {
+      cur = -1;
+      document.title = 'Digital Portfolio – Đào Phương Thuý';
+      if (focus) cover.querySelector('h1').focus({ preventScroll: true });
+      return;
+    }
+    views.forEach(x => { x.classList.toggle('on', x === v); x.classList.remove('fwd', 'back'); });
+    if (focus) v.classList.add(i >= cur ? 'fwd' : 'back');
+    cur = i;
+    $$('.side nav a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    prev.href = '#' + (i ? views[i - 1].dataset.id : 'bia');
+    prev.querySelector('span').textContent = i ? 'Trang trước' : 'Về trang bìa';
+    next.hidden = i === views.length - 1;
+    if (!next.hidden) next.href = '#' + views[i + 1].dataset.id;
+    document.querySelector('.pos').textContent = `${i + 1} / ${views.length}`;
+    document.title = v.dataset.title + ' – Đào Phương Thuý';
+    if (id.startsWith('bai-')) { seen.add(id); store.set('da-doc', [...seen].join()); }
+    bloom();
+    if (focus) v.querySelector('h1').focus({ preventScroll: true });
+  }
+  addEventListener('hashchange', () => route(true));
+  history.scrollRestoration = 'manual';
+  route(false);
+  addEventListener('load', () => scrollTo(0, 0), { once: true });
+
+  // Mở bìa
+  document.querySelector('.open').onclick = e => {
+    if (calm || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    body.classList.add('opening-book');
+    setTimeout(() => { location.hash = 'gioi-thieu'; }, 700);
+  };
+
+  // Phím mũi tên và vuốt ngang để lật trang
+  const flip = d => { if (cur >= 0 && !document.querySelector('dialog[open]')) { const a = d > 0 ? next : prev; if (!a.hidden) location.hash = a.hash; } };
+  addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight') flip(1);
+    if (e.key === 'ArrowLeft') flip(-1);
+  });
+  let t0 = null;
+  const main = document.querySelector('main');
+  main.addEventListener('touchstart', e => { t0 = e.target.closest('.scroll,.tablist') ? null : e.changedTouches[0]; }, { passive: true });
+  main.addEventListener('touchend', e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.clientX, dy = t.clientY - t0.clientY;
+    if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) flip(-dx);
+  }, { passive: true });
+
+  // Tab
+  let uid = 0;
+  $$('.tabs').forEach(box => {
+    const list = box.querySelector(':scope > .tablist');
+    const btns = [...list.children];
+    const panels = $$(':scope > .panel', box);
+    const pick = (i, focus) => {
+      btns.forEach((b, k) => { b.setAttribute('aria-selected', k === i); b.tabIndex = k === i ? 0 : -1; });
+      panels.forEach((p, k) => p.classList.toggle('on', k === i));
+      if (focus) btns[i].focus();
+    };
+    btns.forEach((b, i) => {
+      const n = ++uid;
+      b.id = 'tab-' + n; panels[i].id = 'panel-' + n;
+      b.setAttribute('aria-controls', panels[i].id);
+      panels[i].setAttribute('aria-labelledby', b.id);
+      b.onclick = () => pick(i);
+      b.onkeydown = e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (d) { e.preventDefault(); pick((i + d + btns.length) % btns.length, true); }
+      };
+    });
+    pick(0);
+  });
+
+  // Lọc danh sách tài liệu ở Bài 2
+  const filters = $$('.filter button');
+  filters.forEach(b => b.onclick = () => {
+    filters.forEach(x => x.setAttribute('aria-pressed', x === b));
+    $$('.sources tbody tr').forEach(r => r.hidden = b.dataset.f !== 'all' && r.dataset.type !== b.dataset.f);
+  });
+
+  // Phóng to ảnh
+  const box = document.getElementById('lightbox');
+  $$('.zoom').forEach(a => a.onclick = e => {
+    if (e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const src = a.querySelector('img'), big = box.querySelector('img');
+    big.src = a.href; big.alt = src.alt;
+    box.querySelector('p').textContent = src.alt;
+    box.showModal();
+  });
+  box.onclick = e => { if (e.target === box || e.target.closest('button')) box.close(); };
+
+  // Lưu PDF: tải đủ phông chữ và ảnh, mở mọi phần ẩn rồi gọi hộp thoại in của trình duyệt
+  async function prepare() {
+    $$('details').forEach(d => d.open = true);
+    filters[0].click();
+    await Promise.all([...document.fonts].map(f => f.load().catch(() => {})));
+    await Promise.all($$('.view img').map(i => { i.loading = 'eager'; return i.decode().catch(() => {}); }));
+  }
+  document.getElementById('print').onclick = async e => {
+    const b = e.currentTarget, text = b.querySelector('span'), label = text.textContent;
+    b.disabled = true; text.textContent = 'Đang chuẩn bị…';
+    await prepare();
+    b.disabled = false; text.textContent = label;
+    print();
+  };
+  if (new URLSearchParams(location.search).has('print')) prepare();
+})();
