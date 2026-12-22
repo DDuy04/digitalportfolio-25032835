@@ -73,9 +73,10 @@
     $$('.part, .index li, .acc.refs', v).filter(x => x.getBoundingClientRect().top > innerHeight).forEach(x => { x.classList.add('wait'); io.observe(x); });
   };
 
-  // Mưa cánh hoa khi xem đủ sáu bài
+  // Mưa cánh hoa khi mở sách và khi xem đủ sáu bài
   const shower = () => {
     if (calm) return;
+    $$('.shower').forEach(x => x.remove());
     const box = document.createElement('div');
     box.className = 'shower';
     box.setAttribute('aria-hidden', 'true');
@@ -137,6 +138,7 @@
     if (calm || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     body.classList.add('opening-book');
+    shower();
     setTimeout(() => { location.hash = 'gioi-thieu'; }, 700);
   };
 
